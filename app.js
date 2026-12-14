@@ -2,6 +2,8 @@
    Advance POS — Modular Vanilla JavaScript Client
    Handles API Communication, Auth & RBAC, Barcode Scanning, Cart Engine,
    80mm Thermal Receipt Rendering, CRUD Modals, SVG Charting, & Offline Sync.
+   Copyright (c) 2026 A Sairam Kumar Patro
+   Licensed under the MIT License (see LICENSE)
    ============================================================================ */
 
 'use strict';
