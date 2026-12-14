@@ -1,0 +1,1253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' https: data:; connect-src 'self' https://script.google.com https://script.googleusercontent.com; base-uri 'self'; object-src 'none';">
+  <title>Advance POS — Retail Point of Sale</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body class="pos-body">
+
+  <!-- =======================================================================
+       NON-SCROLLING LOGIN / LOCK SCREEN OVERLAY
+       ======================================================================= -->
+  <section id="auth-overlay" class="auth-overlay" aria-label="Terminal Login">
+    <div class="auth-card">
+      <!-- Left Info & Credentials Panel -->
+      <div class="auth-info-col">
+        <div class="auth-brand">
+          <div class="brand-ring" aria-hidden="true">
+            <span class="brand-ring-inner"></span>
+          </div>
+          <div>
+            <h1 id="auth-shop-name" class="auth-title">Demo Shop POS</h1>
+            <p class="auth-subtitle">Secure RBAC Retail Terminal</p>
+          </div>
+        </div>
+
+        <div class="auth-field-group">
+          <label for="login-username" class="auth-label">Operator Username</label>
+          <div class="auth-input-wrap">
+            <svg class="auth-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+              <circle cx="12" cy="7" r="4"></circle>
+            </svg>
+            <input id="login-username" type="text" autocomplete="username" placeholder="e.g. admin, manager, cashier" value="admin">
+          </div>
+        </div>
+
+        <!-- Demo Reference Credentials Badge -->
+        <div class="demo-creds-box">
+          <div class="demo-creds-header">
+            <span>Demo Credentials</span>
+            <span class="demo-creds-hint">Click to fill</span>
+          </div>
+          <div class="demo-creds-pills">
+            <button type="button" class="demo-cred-btn" data-demo-user="admin" data-demo-pin="1234">
+              <span class="role-badge role-badge--admin">ADMIN</span>
+              <span>admin / 1234</span>
+            </button>
+            <button type="button" class="demo-cred-btn" data-demo-user="manager" data-demo-pin="2222">
+              <span class="role-badge role-badge--manager">MANAGER</span>
+              <span>manager / 2222</span>
+            </button>
+            <button type="button" class="demo-cred-btn" data-demo-user="cashier" data-demo-pin="0000">
+              <span class="role-badge role-badge--cashier">CASHIER</span>
+              <span>cashier / 0000</span>
+            </button>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Right Numeric PIN Pad Column -->
+      <div class="auth-pin-col">
+        <div class="pin-display-wrap">
+          <span class="pin-display-label">Enter 4–6 Digit PIN</span>
+          <div id="pin-dots" class="pin-dots" aria-live="polite" aria-label="PIN entry">
+            <span class="pin-dot"></span>
+            <span class="pin-dot"></span>
+            <span class="pin-dot"></span>
+            <span class="pin-dot"></span>
+          </div>
+          <input id="login-pin-hidden" type="password" inputmode="numeric" maxlength="6" class="sr-only" aria-label="Numeric PIN">
+        </div>
+
+        <div class="pin-pad" role="group" aria-label="Numeric PIN Pad">
+          <button type="button" class="pin-key" data-pin-key="1">1</button>
+          <button type="button" class="pin-key" data-pin-key="2">2</button>
+          <button type="button" class="pin-key" data-pin-key="3">3</button>
+          <button type="button" class="pin-key" data-pin-key="4">4</button>
+          <button type="button" class="pin-key" data-pin-key="5">5</button>
+          <button type="button" class="pin-key" data-pin-key="6">6</button>
+          <button type="button" class="pin-key" data-pin-key="7">7</button>
+          <button type="button" class="pin-key" data-pin-key="8">8</button>
+          <button type="button" class="pin-key" data-pin-key="9">9</button>
+          <button type="button" class="pin-key pin-key--util" data-pin-action="clear">Clear</button>
+          <button type="button" class="pin-key" data-pin-key="0">0</button>
+          <button type="button" class="pin-key pin-key--util" data-pin-action="backspace" aria-label="Backspace">⌫</button>
+        </div>
+
+        <p id="auth-error-msg" class="auth-error" role="alert" hidden></p>
+
+        <button type="button" id="login-submit-btn" class="btn-checkout-orange auth-submit-btn">
+          <span>Unlock POS Terminal</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- =======================================================================
+       MAIN APPLICATION SHELL (HIDDEN UNTIL AUTHENTICATED)
+       ======================================================================= -->
+  <div id="app-shell" class="app-shell" hidden>
+    <!-- Desktop Left Icon Rail Sidebar -->
+    <aside class="sidebar-rail" aria-label="Primary Navigation">
+      <div class="sidebar-top">
+        <button type="button" class="brand-logo-btn" title="Advance POS" data-nav="terminal">
+          <span class="brand-ring" aria-hidden="true">
+            <span class="brand-ring-inner"></span>
+          </span>
+        </button>
+
+        <nav class="sidebar-nav" aria-label="Views">
+          <button type="button" class="nav-rail-btn is-active" data-nav="terminal" data-roles="ADMIN,MANAGER,CASHIER" title="Sale Terminal">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+              <polyline points="9 22 9 12 15 12 15 22"></polyline>
+            </svg>
+            <span class="sr-only">Sale Terminal</span>
+          </button>
+
+          <button type="button" class="nav-rail-btn" data-nav="dashboard" data-roles="ADMIN,MANAGER" title="Live Dashboard & Analytics">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <line x1="18" y1="20" x2="18" y2="10"></line>
+              <line x1="12" y1="20" x2="12" y2="4"></line>
+              <line x1="6" y1="20" x2="6" y2="14"></line>
+            </svg>
+            <span class="sr-only">Dashboard</span>
+          </button>
+
+          <button type="button" class="nav-rail-btn" data-nav="products" data-roles="ADMIN,MANAGER" title="Products & Stock Manager">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"></path>
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <path d="M16 10a4 4 0 0 1-8 0"></path>
+            </svg>
+            <span class="sr-only">Products</span>
+          </button>
+
+          <button type="button" class="nav-rail-btn" data-nav="sales" data-roles="ADMIN,MANAGER,CASHIER" title="Sales History & Receipts">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+              <line x1="16" y1="13" x2="8" y2="13"></line>
+              <line x1="16" y1="17" x2="8" y2="17"></line>
+            </svg>
+            <span class="sr-only">Sales History</span>
+          </button>
+
+          <button type="button" class="nav-rail-btn" data-nav="users" data-roles="ADMIN" title="Users & RBAC Manager">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+              <circle cx="9" cy="7" r="4"></circle>
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+              <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+            </svg>
+            <span class="sr-only">Users & RBAC</span>
+          </button>
+
+          <button type="button" class="nav-rail-btn" data-nav="settings" data-roles="ADMIN" title="Settings & API Config">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.04 1.4 1.15H21a2 2 0 0 1 0 4h-.09c-.66.1-1.2.55-1.51 1.85z"></path>
+            </svg>
+            <span class="sr-only">Settings</span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="sidebar-bottom">
+        <button type="button" id="rail-lock-btn" class="nav-rail-btn" title="Switch User / Lock Terminal">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+          </svg>
+          <span class="sr-only">Lock Terminal</span>
+        </button>
+        <button type="button" id="rail-logout-btn" class="nav-rail-btn nav-rail-btn--danger" title="Logout">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+            <polyline points="16 17 21 12 16 7"></polyline>
+            <line x1="21" y1="12" x2="9" y2="12"></line>
+          </svg>
+          <span class="sr-only">Logout</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Right Workspace (Top Header + View Viewport) -->
+    <div class="workspace-col">
+      <!-- Top Bar -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button type="button" id="mobile-drawer-open-btn" class="mobile-menu-btn" aria-label="Open navigation menu" aria-expanded="false" aria-controls="mobile-nav-drawer">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+          </button>
+
+          <div class="topbar-shop-tag">
+            <span id="topbar-shop-name" class="topbar-shop-title">Demo Shop</span>
+          </div>
+
+          <div class="topbar-search">
+            <svg class="topbar-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input id="global-search-input" type="search" placeholder="Search item name or scan barcode..." aria-label="Search products or scan barcode">
+          </div>
+        </div>
+
+        <div class="topbar-status-pills">
+          <span id="status-api-pill" class="status-pill status-pill--online">
+            <span class="status-dot status-dot--ok"></span>
+            <span id="status-api-text">API Connected</span>
+          </span>
+          <span id="status-sync-pill" class="status-pill status-pill--neutral">
+            <span class="status-dot status-dot--pulse"></span>
+            <span>Live Sync</span>
+          </span>
+          <button type="button" id="pending-sync-btn" class="status-pill status-pill--warn" hidden title="Click to retry offline sales sync">
+            <span>Pending Sync (<span id="pending-sync-count">0</span>)</span>
+          </button>
+          <span class="status-pill status-pill--printer hide-tablet">
+            <span>Thermal 80mm Ready</span>
+          </span>
+        </div>
+
+        <div class="topbar-right">
+          <div class="clock-chip hide-mobile" id="live-clock" aria-label="Current time">--:--:--</div>
+
+          <div class="user-profile-pill">
+            <div class="user-avatar-wrap">
+              <div id="topbar-user-avatar" class="user-avatar">SA</div>
+              <span class="user-online-dot" aria-hidden="true"></span>
+            </div>
+            <div class="user-meta">
+              <span id="topbar-user-name" class="user-fullname">System Admin</span>
+              <span id="topbar-user-role" class="role-badge role-badge--admin">ADMIN</span>
+            </div>
+          </div>
+
+          <div class="topbar-actions">
+            <button type="button" id="open-customer-display-btn" class="icon-circle-btn" title="Customer Facing Display (2nd Screen)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+                <line x1="8" y1="21" x2="16" y2="21"></line>
+                <line x1="12" y1="17" x2="12" y2="21"></line>
+              </svg>
+            </button>
+            <button type="button" id="topbar-lock-btn" class="icon-circle-btn" title="Switch User / Lock">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                <circle cx="8.5" cy="7" r="4"></circle>
+                <polyline points="17 11 19 13 23 9"></polyline>
+              </svg>
+            </button>
+            <button type="button" id="topbar-logout-btn" class="icon-circle-btn" title="Logout">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                <polyline points="16 17 21 12 16 7"></polyline>
+                <line x1="21" y1="12" x2="9" y2="12"></line>
+              </svg>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Views Container -->
+      <main class="views-stage">
+
+        <!-- ===============================================================
+             VIEW 1: SALE TERMINAL
+             =============================================================== -->
+        <section id="view-terminal" class="view-pane is-active" data-roles="ADMIN,MANAGER,CASHIER" aria-label="Sale Terminal">
+          <div class="terminal-grid">
+            <!-- Left/Center Catalog Column -->
+            <div class="catalog-column">
+              <!-- Hero Banner matching reference aesthetic -->
+              <div class="hero-banner">
+                <div class="hero-photo-layer" aria-hidden="true">
+                  <img class="hero-bg-photo" src="hero-kitchen.jpg" alt="" loading="eager">
+                </div>
+                <div class="hero-banner-copy">
+                  <span class="hero-eyebrow">Active POS Register &bull; Barcode Scanner Armed</span>
+                  <h2 class="hero-headline">Fast Retail Checkout &amp; Live Inventory</h2>
+                  <div class="hero-actions-row">
+                    <button type="button" id="hero-focus-scan-btn" class="btn-hero-orange">Scan / Quick Add</button>
+                    <div id="category-filter-pills" class="hero-filter-pills">
+                      <button type="button" class="cat-pill is-active" data-category="ALL">All Items</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Section 1: Product Catalog Grid -->
+              <div class="section-header-row">
+                <div>
+                  <h3 class="section-title">Product Catalog</h3>
+                  <span id="catalog-count-sub" class="section-sub">20 items available</span>
+                </div>
+                <button type="button" id="catalog-view-all-btn" class="view-all-link">
+                  <span>View All</span>
+                  <span class="view-all-circle">&rsaquo;</span>
+                </button>
+              </div>
+
+              <div id="product-catalog-grid" class="product-catalog-grid">
+                <!-- Populated dynamically by app.js -->
+              </div>
+
+              <!-- Section 2: Fast Movers / Featured Row -->
+              <div class="section-header-row section-header-row--spaced">
+                <div>
+                  <h3 class="section-title">Fast Movers &amp; Quick Picks</h3>
+                  <span class="section-sub">One-tap popular items</span>
+                </div>
+                <button type="button" id="refresh-catalog-btn" class="view-all-link">
+                  <span>Sync Stock</span>
+                  <span class="view-all-circle">&#8635;</span>
+                </button>
+              </div>
+
+              <div id="featured-products-grid" class="featured-products-grid">
+                <!-- Populated dynamically by app.js (center card receives signature orange theme) -->
+              </div>
+            </div>
+
+            <!-- Right Checkout / Order Panel -->
+            <aside class="checkout-column" aria-label="Order Checkout">
+              <!-- Signature Orange-Red Shift Wallet Card -->
+              <div class="checkout-section-head">
+                <h3 class="checkout-heading">Shift Terminal</h3>
+                <span id="shift-role-cap-label" class="shift-cap-badge">Max Disc: 100%</span>
+              </div>
+
+              <div class="balance-gradient-card">
+                <div class="balance-card-top">
+                  <span class="balance-card-chip" aria-hidden="true"></span>
+                  <span id="wallet-operator-tag" class="balance-card-role">ADMIN SHIFT</span>
+                </div>
+                <div class="balance-card-mid">
+                  <span id="wallet-card-number" class="balance-card-num">&bull;&bull;&bull;&bull; &bull;&bull;&bull;&bull; USR-001</span>
+                </div>
+                <div class="balance-card-bottom">
+                  <div>
+                    <span class="balance-meta-lbl">Cart Items</span>
+                    <strong id="wallet-cart-count" class="balance-meta-val">0 pcs</strong>
+                  </div>
+                  <div class="text-right">
+                    <span class="balance-meta-lbl">Amount Due</span>
+                    <strong id="wallet-total-display" class="balance-total-val">$0.00</strong>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Payment Method & Quick Cash Block -->
+              <div class="tender-block">
+                <div class="tender-header">
+                  <span class="checkout-heading-sm">Payment &amp; Tender</span>
+                  <div class="hold-actions">
+                    <button type="button" id="hold-order-btn" class="mini-outline-btn">Hold</button>
+                    <button type="button" id="recall-order-btn" class="mini-outline-btn">Recall (<span id="held-count">0</span>)</button>
+                  </div>
+                </div>
+
+                <div class="payment-tabs" role="tablist" aria-label="Payment Method">
+                  <button type="button" class="payment-tab is-active" data-pay-method="Cash" role="tab" aria-selected="true">Cash</button>
+                  <button type="button" class="payment-tab" data-pay-method="Card" role="tab" aria-selected="false">Card</button>
+                  <button type="button" class="payment-tab" data-pay-method="UPI" role="tab" aria-selected="false">UPI</button>
+                </div>
+
+                <div id="cash-tender-controls" class="cash-tender-box">
+                  <div class="quick-cash-row">
+                    <button type="button" class="quick-cash-btn" data-cash-val="500">500</button>
+                    <button type="button" class="quick-cash-btn" data-cash-val="1000">1000</button>
+                    <button type="button" class="quick-cash-btn" data-cash-val="2000">2000</button>
+                    <button type="button" class="quick-cash-btn" data-cash-val="exact">Exact</button>
+                  </div>
+                  <div class="cash-input-row">
+                    <label for="cash-received-input" class="cash-input-lbl">Cash Received</label>
+                    <input id="cash-received-input" type="number" min="0" step="0.01" placeholder="0.00" class="cash-input">
+                  </div>
+                  <div class="change-due-row">
+                    <span>Change Due</span>
+                    <strong id="change-due-display">$0.00</strong>
+                  </div>
+                </div>
+
+                <div id="upi-tender-controls" class="upi-tender-box" hidden>
+                  <div class="upi-tender-top">
+                    <div id="checkout-upi-qr-svg" class="checkout-upi-qr"></div>
+                    <div class="upi-tender-meta">
+                      <span class="upi-due-caption">UPI Amount Due</span>
+                      <strong id="checkout-upi-amount-label">$0.00</strong>
+                      <span id="checkout-upi-id-label">Configure UPI ID in Settings</span>
+                    </div>
+                  </div>
+                  <div class="cash-input-row">
+                    <label for="upi-cash-part-input" class="cash-input-lbl">Cash Paid (Split)</label>
+                    <input id="upi-cash-part-input" type="number" min="0" step="0.01" placeholder="0.00" class="cash-input">
+                  </div>
+                  <button type="button" id="open-upi-modal-btn" class="btn-outline-pill w-full">Expand UPI QR &amp; Collect</button>
+                </div>
+              </div>
+
+              <!-- Current Order Cart -->
+              <div class="order-menu-header">
+                <span class="checkout-heading">Order Menu</span>
+                <button type="button" id="clear-cart-btn" class="clear-cart-link">Clear</button>
+              </div>
+
+              <div id="cart-items-list" class="cart-items-list">
+                <!-- Populated dynamically by app.js -->
+              </div>
+
+              <!-- Smart Upsell / Combo Suggestion Strip -->
+              <div id="cart-upsell-strip" class="cart-upsell-strip" hidden></div>
+
+              <!-- Totals & RBAC Discount Footer -->
+              <div class="cart-summary-footer">
+                <div class="summary-line">
+                  <span>Subtotal</span>
+                  <span id="cart-subtotal-display">$0.00</span>
+                </div>
+                <div class="summary-line">
+                  <span>Discount (<span id="cart-discount-pct-label">0</span>%)</span>
+                  <span id="cart-discount-amount-display">-$0.00</span>
+                </div>
+                <div class="summary-line">
+                  <span>Tax (<span id="cart-tax-rate-label">5</span>%)</span>
+                  <span id="cart-tax-display">$0.00</span>
+                </div>
+                <div class="summary-line summary-line--total">
+                  <span>Total</span>
+                  <strong id="cart-total-display">$0.00</strong>
+                </div>
+
+                <!-- Coupon-Style RBAC Discount Bar -->
+                <div class="discount-pill-box">
+                  <span class="discount-icon-badge" aria-hidden="true">%</span>
+                  <label for="cart-discount-input" class="discount-pill-label">Discount % (Max <span id="discount-cap-num">100</span>%)</label>
+                  <input id="cart-discount-input" type="number" min="0" max="100" step="0.5" value="0" class="discount-num-input">
+                </div>
+
+                <button type="button" id="complete-sale-btn" class="btn-checkout-orange">
+                  COMPLETE SALE &amp; PRINT RECEIPT
+                </button>
+              </div>
+            </aside>
+          </div>
+        </section>
+
+        <!-- ===============================================================
+             VIEW 2: LIVE DASHBOARD & ANALYTICS (ADMIN, MANAGER)
+             =============================================================== -->
+        <section id="view-dashboard" class="view-pane" data-roles="ADMIN,MANAGER" aria-label="Live Dashboard & Analytics" hidden>
+          <div class="view-inner-scroll">
+            <div class="page-head-row">
+              <div>
+                <h2 class="page-title">Live Dashboard &amp; Analytics</h2>
+                <p class="page-subtitle">Today's store performance, hourly velocity, and stock alerts</p>
+              </div>
+              <div class="page-actions">
+                <button type="button" id="open-zreport-btn" class="btn-orange-sm" data-roles="ADMIN,MANAGER">🧾 Day-End Z-Report</button>
+                <button type="button" id="dashboard-refresh-btn" class="btn-outline-pill">Refresh Metrics</button>
+              </div>
+            </div>
+
+            <div class="kpi-grid">
+              <article class="kpi-card">
+                <span class="kpi-label">Today's Revenue</span>
+                <strong id="kpi-today-revenue" class="kpi-value">$0.00</strong>
+                <span class="kpi-foot kpi-foot--positive">Completed sales today</span>
+              </article>
+              <article class="kpi-card">
+                <span class="kpi-label">Items Sold</span>
+                <strong id="kpi-items-sold" class="kpi-value">0</strong>
+                <span class="kpi-foot">Units checked out today</span>
+              </article>
+              <article class="kpi-card">
+                <span class="kpi-label">Transactions</span>
+                <strong id="kpi-tx-count" class="kpi-value">0</strong>
+                <span class="kpi-foot">Receipts issued today</span>
+              </article>
+              <article class="kpi-card">
+                <span class="kpi-label">Low Stock Alerts</span>
+                <strong id="kpi-low-stock" class="kpi-value kpi-value--warn">0</strong>
+                <span class="kpi-foot">Items below 5 units</span>
+              </article>
+            </div>
+
+            <div class="dashboard-split-grid">
+              <div class="panel-card">
+                <div class="panel-card-head">
+                  <h3>Hourly Sales Revenue (Today)</h3>
+                  <span id="chart-date-badge" class="pill-tag">Today</span>
+                </div>
+                <div id="hourly-chart-container" class="chart-box">
+                  <!-- SVG Hourly Bar Chart rendered by app.js -->
+                </div>
+              </div>
+
+              <div class="panel-card">
+                <div class="panel-card-head">
+                  <h3>Low Stock Watchlist (&lt; 5)</h3>
+                  <button type="button" class="link-orange-btn" data-nav="products">Manage Stock &rsaquo;</button>
+                </div>
+                <div id="dashboard-low-stock-list" class="low-stock-list">
+                  <!-- Populated by app.js -->
+                </div>
+              </div>
+            </div>
+
+            <div class="panel-card">
+              <div class="panel-card-head">
+                <h3>Recent 10 Sales</h3>
+                <button type="button" class="link-orange-btn" data-nav="sales">Full History &rsaquo;</button>
+              </div>
+              <div tabindex="0" role="region" aria-labelledby="recent-sales-caption" class="table-wrapper">
+                <table class="pos-table pos-table--recent">
+                  <caption id="recent-sales-caption" class="sr-only">Recent 10 Sales</caption>
+                  <thead>
+                    <tr>
+                      <th>Sale ID</th>
+                      <th>Time</th>
+                      <th>Operator</th>
+                      <th>Payment</th>
+                      <th>Total</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody id="dashboard-recent-sales-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===============================================================
+             VIEW 3: PRODUCTS & STOCK MANAGER (ADMIN, MANAGER)
+             =============================================================== -->
+        <section id="view-products" class="view-pane" data-roles="ADMIN,MANAGER" aria-label="Products & Stock Manager" hidden>
+          <div class="view-inner-scroll">
+            <div class="page-head-row">
+              <div>
+                <h2 class="page-title">Products &amp; Stock Manager</h2>
+                <p class="page-subtitle">Add, update, or restock items synced with Google Sheets</p>
+              </div>
+              <div class="page-actions">
+                <label class="toggle-chip">
+                  <input type="checkbox" id="products-low-stock-only">
+                  <span>Low Stock Only (&lt; 5)</span>
+                </label>
+                <button type="button" id="add-product-btn" class="btn-orange-sm">+ Add Product</button>
+              </div>
+            </div>
+
+            <div class="panel-card">
+              <div class="filter-bar">
+                <input id="products-table-search" type="search" placeholder="Filter by barcode, name, or category..." class="std-input">
+              </div>
+
+              <div tabindex="0" role="region" aria-labelledby="products-table-caption" class="table-wrapper">
+                <table class="pos-table pos-table--products">
+                  <caption id="products-table-caption" class="sr-only">Inventory Products Table</caption>
+                  <thead>
+                    <tr>
+                      <th>Barcode</th>
+                      <th>Product Name</th>
+                      <th>Category</th>
+                      <th>Price</th>
+                      <th>Stock</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="products-table-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===============================================================
+             VIEW 4: SALES HISTORY & RECEIPTS (ALL ROLES)
+             =============================================================== -->
+        <section id="view-sales" class="view-pane" data-roles="ADMIN,MANAGER,CASHIER" aria-label="Sales History & Receipts" hidden>
+          <div class="view-inner-scroll">
+            <div class="page-head-row">
+              <div>
+                <h2 class="page-title">Sales History &amp; Receipts</h2>
+                <p id="sales-scope-subtitle" class="page-subtitle">View completed transactions and reprint 80mm thermal receipts</p>
+              </div>
+              <div class="page-actions">
+                <button type="button" id="sales-zreport-btn" class="btn-orange-sm" data-roles="ADMIN,MANAGER">🧾 Day-End Z-Report</button>
+              </div>
+            </div>
+
+            <div class="panel-card">
+              <div class="filter-bar filter-bar--wrap">
+                <input id="sales-search-input" type="search" placeholder="Search Sale ID or Operator..." class="std-input">
+                <div class="date-filter-group">
+                  <label class="date-lbl">From <input id="sales-start-date" type="date" class="std-input std-input--date"></label>
+                  <label class="date-lbl">To <input id="sales-end-date" type="date" class="std-input std-input--date"></label>
+                  <button type="button" id="sales-filter-btn" class="btn-orange-sm">Apply</button>
+                  <button type="button" id="sales-reset-btn" class="btn-outline-pill">Reset</button>
+                </div>
+              </div>
+
+              <div tabindex="0" role="region" aria-labelledby="sales-history-caption" class="table-wrapper">
+                <table class="pos-table pos-table--sales">
+                  <caption id="sales-history-caption" class="sr-only">Sales History Table</caption>
+                  <thead>
+                    <tr>
+                      <th>Sale ID</th>
+                      <th>Date / Time</th>
+                      <th>Operator</th>
+                      <th>Items</th>
+                      <th>Discount</th>
+                      <th>Total</th>
+                      <th>Payment / Status</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="sales-history-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===============================================================
+             VIEW 5: USERS & RBAC MANAGER (ADMIN ONLY)
+             =============================================================== -->
+        <section id="view-users" class="view-pane" data-roles="ADMIN" aria-label="Users & RBAC Manager" hidden>
+          <div class="view-inner-scroll">
+            <div class="page-head-row">
+              <div>
+                <h2 class="page-title">Users &amp; RBAC Manager</h2>
+                <p class="page-subtitle">Manage staff accounts, roles, PIN resets, and permission boundaries</p>
+              </div>
+              <button type="button" id="add-user-btn" class="btn-orange-sm">+ Add User</button>
+            </div>
+
+            <div class="rbac-summary-strip">
+              <div class="rbac-card">
+                <span class="role-badge role-badge--admin">ADMIN</span>
+                <p>All 6 views, Delete products, Void sales, Unlimited discount (100%)</p>
+              </div>
+              <div class="rbac-card">
+                <span class="role-badge role-badge--manager">MANAGER</span>
+                <p>Terminal, Dashboard, Products Add/Edit (no delete), All Sales, Max 25% disc</p>
+              </div>
+              <div class="rbac-card">
+                <span class="role-badge role-badge--cashier">CASHIER</span>
+                <p>Sale Terminal, Own Sales History + Reprint only, Max 5% disc</p>
+              </div>
+            </div>
+
+            <div class="panel-card">
+              <div tabindex="0" role="region" aria-labelledby="users-table-caption" class="table-wrapper">
+                <table class="pos-table pos-table--users">
+                  <caption id="users-table-caption" class="sr-only">System Users Table</caption>
+                  <thead>
+                    <tr>
+                      <th>User ID</th>
+                      <th>Username</th>
+                      <th>Full Name</th>
+                      <th>Role</th>
+                      <th>Status</th>
+                      <th>Last Login</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="users-table-body"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===============================================================
+             VIEW 6: SETTINGS & API CONFIG (ADMIN ONLY)
+             =============================================================== -->
+        <section id="view-settings" class="view-pane" data-roles="ADMIN" aria-label="Settings & API Config" hidden>
+          <div class="view-inner-scroll">
+            <div class="page-head-row">
+              <div>
+                <h2 class="page-title">Settings &amp; API Configuration</h2>
+                <p class="page-subtitle">Configure store metadata, tax rate, and Google Apps Script database connection</p>
+              </div>
+            </div>
+
+            <div class="settings-grid">
+              <form id="shop-settings-form" class="panel-card settings-form-card">
+                <h3 class="settings-card-title">Store &amp; Tax Settings</h3>
+                <div class="form-field">
+                  <label for="setting-shop-name">Shop Name (Printed on Receipt)</label>
+                  <input id="setting-shop-name" type="text" required class="std-input">
+                </div>
+                <div class="form-row-2">
+                  <div class="form-field">
+                    <label for="setting-currency">Currency Code</label>
+                    <select id="setting-currency" class="std-input">
+                      <option value="USD">USD ($)</option>
+                      <option value="EUR">EUR (&euro;)</option>
+                      <option value="GBP">GBP (&pound;)</option>
+                      <option value="INR">INR (&#8377;)</option>
+                      <option value="AUD">AUD (A$)</option>
+                      <option value="CAD">CAD (C$)</option>
+                    </select>
+                  </div>
+                  <div class="form-field">
+                    <label for="setting-tax-rate">Tax Rate (%)</label>
+                    <input id="setting-tax-rate" type="number" min="0" max="100" step="0.1" required class="std-input">
+                  </div>
+                </div>
+                <button type="submit" class="btn-orange-sm">Save Store Settings</button>
+              </form>
+
+              <div class="panel-card settings-form-card">
+                <div class="panel-card-head">
+                  <h3 class="settings-card-title">Google Apps Script Backend</h3>
+                  <span class="lock-pill-badge">🔒 Config Locked</span>
+                </div>
+                <div class="form-field">
+                  <label for="setting-api-url">Web App URL (Locked)</label>
+                  <input id="setting-api-url" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="std-input" readonly disabled>
+                </div>
+                <div class="settings-btn-stack">
+                  <button type="button" id="settings-save-url-btn" class="btn-outline-pill" disabled title="Locked">🔒 Save URL &amp; Test Connection</button>
+                  <button type="button" id="settings-run-setup-btn" class="btn-orange-sm">Verify / Run DB Setup</button>
+                  <button type="button" id="settings-reset-demo-btn" class="btn-danger-outline" disabled title="Locked">🔒 Reset Demo Products &amp; Settings</button>
+                </div>
+                <p id="settings-conn-result" class="conn-result-note">Web App URL &amp; Demo Reset are locked. Only Verify / Run DB Setup is active.</p>
+              </div>
+
+              <form id="receipt-settings-form" class="panel-card settings-form-card settings-card-wide">
+                <div class="panel-card-head">
+                  <h3 class="settings-card-title">Receipt &amp; Printer Customization (80mm)</h3>
+                  <button type="button" id="settings-test-print-btn" class="btn-outline-pill">🖨️ Test 80mm Print</button>
+                </div>
+                <div class="form-row-2">
+                  <div class="form-field">
+                    <label for="setting-shop-address">Shop Address (Printed on Receipt Header)</label>
+                    <input id="setting-shop-address" type="text" placeholder="e.g. 123 Main Market, City" class="std-input">
+                  </div>
+                  <div class="form-field">
+                    <label for="setting-shop-phone">Phone Number</label>
+                    <input id="setting-shop-phone" type="tel" placeholder="e.g. +91 98765 43210" class="std-input">
+                  </div>
+                </div>
+                <div class="form-row-2">
+                  <div class="form-field">
+                    <label for="setting-shop-gstin">GSTIN / Tax ID</label>
+                    <input id="setting-shop-gstin" type="text" placeholder="e.g. 27ABCDE1234F1Z5" class="std-input">
+                  </div>
+                  <div class="form-field">
+                    <label for="setting-upi-id">UPI ID (for Checkout &amp; Receipt QR)</label>
+                    <input id="setting-upi-id" type="text" placeholder="e.g. shop@upi" class="std-input">
+                  </div>
+                </div>
+                <div class="form-field">
+                  <label for="setting-receipt-footer">Custom Receipt Footer Message</label>
+                  <input id="setting-receipt-footer" type="text" placeholder="e.g. Thank you! No return after 7 days" class="std-input">
+                </div>
+                <div class="settings-btn-stack">
+                  <button type="submit" class="btn-orange-sm">Save Receipt &amp; UPI Settings</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       MOBILE NAVIGATION DRAWER (NATIVE DIALOG)
+       ======================================================================= -->
+  <dialog id="mobile-nav-drawer" class="Drawer" aria-label="Mobile Navigation Drawer">
+    <div class="Drawer-scroller">
+      <nav class="Drawer-sheet">
+        <div class="drawer-head">
+          <div class="drawer-brand">
+            <span class="brand-ring brand-ring--sm" aria-hidden="true"><span class="brand-ring-inner"></span></span>
+            <strong>Advance POS</strong>
+          </div>
+          <button type="button" id="mobile-drawer-close-btn" class="icon-circle-btn" aria-label="Close navigation menu" autofocus>&times;</button>
+        </div>
+        <div class="drawer-nav-list">
+          <button type="button" class="drawer-nav-item is-active" data-nav="terminal" data-roles="ADMIN,MANAGER,CASHIER">Sale Terminal</button>
+          <button type="button" class="drawer-nav-item" data-nav="dashboard" data-roles="ADMIN,MANAGER">Live Dashboard &amp; Analytics</button>
+          <button type="button" class="drawer-nav-item" data-nav="products" data-roles="ADMIN,MANAGER">Products &amp; Stock Manager</button>
+          <button type="button" class="drawer-nav-item" data-nav="sales" data-roles="ADMIN,MANAGER,CASHIER">Sales History &amp; Receipts</button>
+          <button type="button" class="drawer-nav-item" data-nav="users" data-roles="ADMIN">Users &amp; RBAC Manager</button>
+          <button type="button" class="drawer-nav-item" data-nav="settings" data-roles="ADMIN">Settings &amp; API Config</button>
+        </div>
+        <div class="drawer-footer">
+          <button type="button" id="drawer-lock-btn" class="btn-outline-pill w-full">Switch User / Lock</button>
+          <button type="button" id="drawer-logout-btn" class="btn-danger-outline w-full">Logout</button>
+        </div>
+      </nav>
+    </div>
+  </dialog>
+
+  <!-- =======================================================================
+       ADD / EDIT PRODUCT MODAL (NATIVE DIALOG)
+       ======================================================================= -->
+  <dialog id="product-modal" class="pos-dialog" closedby="any" aria-labelledby="product-modal-title">
+    <form id="product-modal-form" class="dialog-card">
+      <div class="dialog-head">
+        <h1 id="product-modal-title" class="dialog-title">Add Product</h1>
+        <button type="button" class="dialog-close-x" data-close-dialog="product-modal" aria-label="Close dialog">&times;</button>
+      </div>
+
+      <input type="hidden" id="prod-original-barcode">
+
+      <div class="form-row-2">
+        <div class="form-field">
+          <label for="prod-barcode">Barcode</label>
+          <input id="prod-barcode" type="text" required placeholder="e.g. 100021" class="std-input" autofocus>
+        </div>
+        <div class="form-field">
+          <label for="prod-category">Category</label>
+          <input id="prod-category" type="text" required value="General" placeholder="General" class="std-input">
+        </div>
+      </div>
+
+      <div class="form-field">
+        <label for="prod-name">Product Name</label>
+        <input id="prod-name" type="text" required placeholder="Item name" class="std-input">
+      </div>
+
+      <div class="form-row-2">
+        <div class="form-field">
+          <label for="prod-price">Unit Price</label>
+          <input id="prod-price" type="number" min="0" step="0.01" required placeholder="0.00" class="std-input">
+        </div>
+        <div class="form-field">
+          <label for="prod-stock">Stock Quantity</label>
+          <input id="prod-stock" type="number" min="0" step="1" required placeholder="20" class="std-input">
+        </div>
+      </div>
+
+      <div class="form-field">
+        <label for="prod-image-url">Image URL (Optional)</label>
+        <input id="prod-image-url" type="url" placeholder="https://..." class="std-input">
+      </div>
+
+      <div class="dialog-actions">
+        <button type="button" class="btn-outline-pill" data-close-dialog="product-modal">Cancel</button>
+        <button type="submit" id="prod-save-btn" class="btn-orange-sm">Save Product</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- =======================================================================
+       ADD / EDIT USER MODAL (NATIVE DIALOG)
+       ======================================================================= -->
+  <dialog id="user-modal" class="pos-dialog" closedby="any" aria-labelledby="user-modal-title">
+    <form id="user-modal-form" class="dialog-card">
+      <div class="dialog-head">
+        <h1 id="user-modal-title" class="dialog-title">Add User</h1>
+        <button type="button" class="dialog-close-x" data-close-dialog="user-modal" aria-label="Close dialog">&times;</button>
+      </div>
+
+      <input type="hidden" id="user-edit-id">
+
+      <div class="form-row-2">
+        <div class="form-field">
+          <label for="user-username">Username</label>
+          <input id="user-username" type="text" required placeholder="e.g. cashier2" class="std-input" autofocus>
+        </div>
+        <div class="form-field">
+          <label for="user-fullname">Full Name</label>
+          <input id="user-fullname" type="text" required placeholder="Staff full name" class="std-input">
+        </div>
+      </div>
+
+      <div class="form-row-2">
+        <div class="form-field">
+          <label for="user-role">Role</label>
+          <select id="user-role" class="std-input">
+            <option value="CASHIER">CASHIER (Max 5% Disc)</option>
+            <option value="MANAGER">MANAGER (Max 25% Disc)</option>
+            <option value="ADMIN">ADMIN (Full Access)</option>
+          </select>
+        </div>
+        <div class="form-field">
+          <label for="user-status">Account Status</label>
+          <select id="user-status" class="std-input">
+            <option value="ACTIVE">ACTIVE</option>
+            <option value="INACTIVE">INACTIVE</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="form-field">
+        <label for="user-pin">PIN (4–6 numeric digits — leave blank when editing to keep current PIN)</label>
+        <input id="user-pin" type="password" inputmode="numeric" pattern="\d{4,6}" maxlength="6" placeholder="e.g. 1234" class="std-input">
+      </div>
+
+      <div class="dialog-actions">
+        <button type="button" class="btn-outline-pill" data-close-dialog="user-modal">Cancel</button>
+        <button type="submit" id="user-save-btn" class="btn-orange-sm">Save User</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- =======================================================================
+       HELD ORDERS RECALL MODAL (NATIVE DIALOG)
+       ======================================================================= -->
+  <dialog id="held-orders-modal" class="pos-dialog" closedby="any" aria-labelledby="held-modal-title">
+    <div class="dialog-card">
+      <div class="dialog-head">
+        <h1 id="held-modal-title" class="dialog-title">Held Orders</h1>
+        <button type="button" class="dialog-close-x" data-close-dialog="held-orders-modal" aria-label="Close dialog">&times;</button>
+      </div>
+      <div id="held-orders-list" class="held-orders-list"></div>
+      <div class="dialog-actions">
+        <button type="button" class="btn-outline-pill" data-close-dialog="held-orders-modal">Close</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- =======================================================================
+       EXPANDED UPI & SPLIT CASH PAYMENT MODAL (NATIVE DIALOG)
+       ======================================================================= -->
+  <dialog id="upi-payment-modal" class="pos-dialog" closedby="any" aria-labelledby="upi-modal-title">
+    <div class="dialog-card upi-modal-card">
+      <div class="dialog-head">
+        <h1 id="upi-modal-title" class="dialog-title">UPI Payment &amp; Split Cash</h1>
+        <button type="button" class="dialog-close-x" data-close-dialog="upi-payment-modal" aria-label="Close dialog">&times;</button>
+      </div>
+
+      <div class="upi-modal-summary">
+        <div class="upi-sum-box">
+          <span>Bill Total</span>
+          <strong id="upi-modal-bill-total">$0.00</strong>
+        </div>
+        <div class="upi-sum-box upi-sum-box--accent">
+          <span>Pay via UPI</span>
+          <strong id="upi-modal-upi-due">$0.00</strong>
+        </div>
+      </div>
+
+      <div class="upi-split-panel">
+        <div class="form-field">
+          <label for="upi-modal-cash-input">Cash Paid by Customer (Optional — Deducted from UPI)</label>
+          <input id="upi-modal-cash-input" type="number" min="0" step="0.01" placeholder="0.00" class="std-input" autofocus>
+        </div>
+        <div class="quick-cash-row">
+          <button type="button" class="quick-cash-btn" data-upi-cash="0">Full UPI</button>
+          <button type="button" class="quick-cash-btn" data-upi-cash="100">+100 Cash</button>
+          <button type="button" class="quick-cash-btn" data-upi-cash="200">+200 Cash</button>
+          <button type="button" class="quick-cash-btn" data-upi-cash="500">+500 Cash</button>
+        </div>
+        <p id="upi-modal-split-note" class="upi-split-note">Paying 100% via UPI</p>
+      </div>
+
+      <div class="upi-modal-qr-stage">
+        <div id="upi-modal-qr-svg" class="upi-modal-qr-box"></div>
+        <p id="upi-modal-upi-id" class="upi-modal-id-text">UPI ID: Not configured</p>
+      </div>
+
+      <div class="upi-modal-actions">
+        <button type="button" class="btn-outline-pill" data-close-dialog="upi-payment-modal">Back</button>
+        <button type="button" id="upi-modal-confirm-btn" class="btn-checkout-orange">
+          &#10003; Payment Paid &amp; Print Receipt
+        </button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- =======================================================================
+       DAY-END CLOSING REPORT (Z-REPORT) MODAL (ADMIN & MANAGER ONLY)
+       ======================================================================= -->
+  <dialog id="zreport-modal" class="pos-dialog pos-dialog--wide" closedby="any" aria-labelledby="zreport-modal-title">
+    <div class="dialog-card zreport-card">
+      <div class="dialog-head">
+        <h1 id="zreport-modal-title" class="dialog-title">Day-End Closing Report (Z-Report)</h1>
+        <button type="button" class="dialog-close-x" data-close-dialog="zreport-modal" aria-label="Close dialog">&times;</button>
+      </div>
+
+      <div class="zreport-date-bar">
+        <label class="date-lbl">Report Date <input id="zreport-date-input" type="date" class="std-input std-input--date"></label>
+        <button type="button" id="zreport-load-btn" class="btn-outline-pill">Load Report</button>
+      </div>
+
+      <div class="zreport-kpi-row">
+        <div class="zreport-kpi">
+          <span>Cash Collected</span>
+          <strong id="zr-cash-total">$0.00</strong>
+        </div>
+        <div class="zreport-kpi">
+          <span>UPI Collected</span>
+          <strong id="zr-upi-total">$0.00</strong>
+        </div>
+        <div class="zreport-kpi">
+          <span>Card Collected</span>
+          <strong id="zr-card-total">$0.00</strong>
+        </div>
+        <div class="zreport-kpi zreport-kpi--accent">
+          <span>Net Revenue</span>
+          <strong id="zr-net-revenue">$0.00</strong>
+        </div>
+      </div>
+
+      <div class="zreport-meta-grid">
+        <div class="zreport-box">
+          <h4>Sales &amp; Deductions</h4>
+          <div class="zr-line"><span>Completed Bills:</span><strong id="zr-completed-count">0</strong></div>
+          <div class="zr-line"><span>Items Sold:</span><strong id="zr-items-sold">0</strong></div>
+          <div class="zr-line"><span>Gross Sales:</span><span id="zr-gross-sales">$0.00</span></div>
+          <div class="zr-line"><span>Total Discount:</span><span id="zr-discount-total">-$0.00</span></div>
+          <div class="zr-line"><span>Total Tax:</span><span id="zr-tax-total">$0.00</span></div>
+          <div class="zr-line zr-line--danger"><span>Voided Bills (<span id="zr-void-count">0</span>):</span><strong id="zr-void-total">$0.00</strong></div>
+        </div>
+
+        <div class="zreport-box">
+          <h4>Cash Drawer Counter Tally</h4>
+          <div class="form-field">
+            <label for="zreport-opening-cash">Opening Cash Float</label>
+            <input id="zreport-opening-cash" type="number" min="0" step="0.01" value="0" class="std-input">
+          </div>
+          <div class="form-field">
+            <label for="zreport-counted-cash">Actual Counted Cash in Drawer</label>
+            <input id="zreport-counted-cash" type="number" min="0" step="0.01" placeholder="Enter counted cash..." class="std-input">
+          </div>
+          <div class="zr-line"><span>Expected Drawer Cash:</span><strong id="zr-expected-cash">$0.00</strong></div>
+          <div class="zr-line"><span>Variance (Over / Short):</span><strong id="zr-cash-variance">$0.00</strong></div>
+        </div>
+      </div>
+
+      <div class="zreport-box">
+        <h4>Staff / Operator Breakdown</h4>
+        <div id="zr-operator-list" class="zr-operator-list"></div>
+      </div>
+
+      <div class="dialog-actions">
+        <button type="button" class="btn-outline-pill" data-close-dialog="zreport-modal">Close</button>
+        <button type="button" id="zreport-print-btn" class="btn-orange-sm">🖨️ Print 80mm Z-Report</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- =======================================================================
+       CUSTOMER DISPLAY PAIRING MODAL (2ND SCREEN / COUNTER PHONE)
+       ======================================================================= -->
+  <dialog id="customer-display-link-modal" class="pos-dialog" closedby="any" aria-labelledby="cust-link-title">
+    <div class="dialog-card">
+      <div class="dialog-head">
+        <h1 id="cust-link-title" class="dialog-title">Customer Facing Display</h1>
+        <button type="button" class="dialog-close-x" data-close-dialog="customer-display-link-modal" aria-label="Close dialog">&times;</button>
+      </div>
+      <p class="page-subtitle">Scan this QR on a counter phone/tablet, or open in a second window to show live bill, discount &amp; UPI QR.</p>
+      <div class="upi-modal-qr-stage">
+        <div id="cust-pair-qr-svg" class="upi-modal-qr-box"></div>
+      </div>
+      <div class="form-field">
+        <label for="cust-pair-url-input">Customer Display URL</label>
+        <input id="cust-pair-url-input" type="text" readonly class="std-input">
+      </div>
+      <div class="dialog-actions">
+        <button type="button" id="cust-pair-rotate-btn" class="btn-danger-outline" data-roles="ADMIN" title="Invalidate old counter screen links">🔄 Rotate Key</button>
+        <button type="button" id="cust-pair-copy-btn" class="btn-outline-pill">Copy Link</button>
+        <button type="button" id="cust-pair-open-btn" class="btn-orange-sm">Open 2nd Window</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- =======================================================================
+       CUSTOMER FACING SECOND-SCREEN VIEW (?display=customer)
+       ======================================================================= -->
+  <section id="customer-display-view" class="customer-display-view" hidden aria-label="Customer Display Screen">
+    <div class="cd-shell">
+      <header class="cd-header">
+        <div class="cd-brand">
+          <span class="brand-ring" aria-hidden="true"><span class="brand-ring-inner"></span></span>
+          <div>
+            <h1 id="cd-shop-name" class="cd-shop-title">Demo Shop</h1>
+            <p class="cd-subtitle">Customer Order Display</p>
+          </div>
+        </div>
+        <span id="cd-sync-badge" class="status-pill status-pill--online">
+          <span class="status-dot status-dot--ok"></span>
+          <span>Live Sync Active</span>
+        </span>
+      </header>
+
+      <div class="cd-grid">
+        <div class="cd-order-card">
+          <div class="cd-card-head">
+            <h2>Your Order</h2>
+            <span id="cd-item-count" class="shift-cap-badge">0 items</span>
+          </div>
+
+          <div id="cd-items-list" class="cd-items-list">
+            <div class="cart-empty-state">Waiting for cashier to add items...</div>
+          </div>
+
+          <div class="cd-totals">
+            <div class="summary-line"><span>Subtotal</span><span id="cd-subtotal">$0.00</span></div>
+            <div id="cd-discount-row" class="summary-line" hidden><span>Discount (<span id="cd-discount-pct">0</span>%)</span><span id="cd-discount-amt">-$0.00</span></div>
+            <div class="summary-line"><span>Tax</span><span id="cd-tax">$0.00</span></div>
+            <div class="summary-line cd-grand-total"><span>Total Payable</span><strong id="cd-total">$0.00</strong></div>
+          </div>
+        </div>
+
+        <div class="cd-status-card">
+          <div id="cd-welcome-card" class="cd-state-panel">
+            <div class="cd-hero-badge">WELCOME</div>
+            <h3>Thank you for visiting!</h3>
+            <p>Your items, discounts, and UPI payment QR will appear here automatically as your order is billed.</p>
+          </div>
+
+          <div id="cd-upi-card" class="cd-state-panel" hidden>
+            <span class="cd-pay-tag">SCAN &amp; PAY VIA UPI</span>
+            <strong id="cd-upi-amount" class="cd-upi-amt">$0.00</strong>
+            <div id="cd-upi-qr-svg" class="cd-upi-qr-box"></div>
+            <p id="cd-upi-id" class="cd-upi-id-txt">UPI ID</p>
+            <p id="cd-split-note" class="upi-split-note" hidden></p>
+          </div>
+
+          <div id="cd-paid-card" class="cd-state-panel cd-state-panel--paid" hidden>
+            <div class="cd-paid-check">&#10003;</div>
+            <h3>Payment Received!</h3>
+            <p id="cd-paid-sale-id">Order completed. Thank you!</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- =======================================================================
+       TOAST NOTIFICATION CONTAINER
+       ======================================================================= -->
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- =======================================================================
+       80MM THERMAL RECEIPT PRINT AREA (HIDDEN ON SCREEN, SHOWN ON PRINT)
+       ======================================================================= -->
+  <section id="thermal-receipt-print-area" class="thermal-receipt" aria-label="80mm Thermal Receipt">
+    <div id="rcpt-mode-sale">
+      <div class="receipt-header">
+        <h2 id="rcpt-shop-name" class="rcpt-shop">DEMO SHOP</h2>
+        <p id="rcpt-shop-address" class="rcpt-shop-meta" hidden></p>
+        <p id="rcpt-shop-phone" class="rcpt-shop-meta" hidden></p>
+        <p id="rcpt-shop-gstin" class="rcpt-shop-meta" hidden></p>
+        <p class="rcpt-sub">TAX INVOICE / SALES RECEIPT</p>
+        <div class="rcpt-divider"></div>
+        <div class="rcpt-meta-row"><span>Sale ID:</span><strong id="rcpt-sale-id">POS-00000000-0000</strong></div>
+        <div class="rcpt-meta-row"><span>Date/Time:</span><span id="rcpt-datetime">--</span></div>
+        <div class="rcpt-meta-row"><span>Operator:</span><span id="rcpt-operator">--</span></div>
+        <div id="rcpt-void-banner" class="rcpt-void-banner" hidden>*** VOIDED TRANSACTION ***</div>
+      </div>
+
+      <div class="rcpt-divider"></div>
+
+      <table class="rcpt-items-table">
+        <thead>
+          <tr>
+            <th class="rcpt-col-item">Item</th>
+            <th class="rcpt-col-qty">Qty</th>
+            <th class="rcpt-col-amt">Amt</th>
+          </tr>
+        </thead>
+        <tbody id="rcpt-items-body"></tbody>
+      </table>
+
+      <div class="rcpt-divider"></div>
+
+      <div class="rcpt-totals">
+        <div class="rcpt-meta-row"><span>Subtotal:</span><span id="rcpt-subtotal">$0.00</span></div>
+        <div class="rcpt-meta-row"><span>Discount (<span id="rcpt-disc-pct">0</span>%):</span><span id="rcpt-disc-amt">-$0.00</span></div>
+        <div class="rcpt-meta-row"><span>Tax (<span id="rcpt-tax-pct">5</span>%):</span><span id="rcpt-tax-amt">$0.00</span></div>
+        <div class="rcpt-meta-row rcpt-grand-total"><span>TOTAL:</span><strong id="rcpt-total">$0.00</strong></div>
+        <div class="rcpt-divider"></div>
+        <div class="rcpt-meta-row"><span>Payment:</span><span id="rcpt-payment">Cash</span></div>
+        <div class="rcpt-meta-row"><span>Tendered / Cash:</span><span id="rcpt-cash-received">$0.00</span></div>
+        <div id="rcpt-upi-amt-row" class="rcpt-meta-row" hidden><span>UPI Paid:</span><span id="rcpt-upi-amt">$0.00</span></div>
+        <div class="rcpt-meta-row"><span>Change Due:</span><span id="rcpt-change-due">$0.00</span></div>
+      </div>
+
+      <div class="rcpt-divider"></div>
+
+      <div class="rcpt-barcode-wrap">
+        <div id="rcpt-barcode-svg" class="rcpt-barcode-svg"></div>
+        <div id="rcpt-barcode-text" class="rcpt-barcode-text">POS-00000000-0000</div>
+      </div>
+
+      <div id="rcpt-upi-qr-wrap" class="rcpt-upi-wrap" hidden>
+        <div class="rcpt-divider"></div>
+        <div id="rcpt-upi-qr-svg" class="rcpt-upi-svg"></div>
+        <p id="rcpt-upi-id-text" class="rcpt-upi-text"></p>
+      </div>
+
+      <p id="rcpt-footer" class="rcpt-footer">Thank you for shopping with us!</p>
+    </div>
+
+    <div id="rcpt-mode-zreport" hidden>
+      <div class="receipt-header">
+        <h2 id="zr-rcpt-shop-name" class="rcpt-shop">DEMO SHOP</h2>
+        <p id="zr-rcpt-shop-address" class="rcpt-shop-meta" hidden></p>
+        <p id="zr-rcpt-shop-phone" class="rcpt-shop-meta" hidden></p>
+        <p id="zr-rcpt-shop-gstin" class="rcpt-shop-meta" hidden></p>
+        <p class="rcpt-sub">*** DAY-END Z-REPORT ***</p>
+        <div class="rcpt-divider"></div>
+        <div class="rcpt-meta-row"><span>Report Date:</span><strong id="zr-rcpt-date">--</strong></div>
+        <div class="rcpt-meta-row"><span>Printed At:</span><span id="zr-rcpt-printed-at">--</span></div>
+        <div class="rcpt-meta-row"><span>Closed By:</span><span id="zr-rcpt-by">--</span></div>
+      </div>
+
+      <div class="rcpt-divider"></div>
+      <div class="rcpt-meta-row"><span>Completed Bills:</span><strong id="zr-rcpt-completed">0</strong></div>
+      <div class="rcpt-meta-row"><span>Items Sold:</span><span id="zr-rcpt-items">0</span></div>
+      <div class="rcpt-meta-row"><span>Gross Sales:</span><span id="zr-rcpt-gross">$0.00</span></div>
+      <div class="rcpt-meta-row"><span>Discounts:</span><span id="zr-rcpt-discount">-$0.00</span></div>
+      <div class="rcpt-meta-row"><span>Tax Collected:</span><span id="zr-rcpt-tax">$0.00</span></div>
+      <div class="rcpt-meta-row rcpt-grand-total"><span>NET REVENUE:</span><strong id="zr-rcpt-net">$0.00</strong></div>
+      <div class="rcpt-meta-row"><span>Voided (<span id="zr-rcpt-void-count">0</span>):</span><span id="zr-rcpt-void-total">$0.00</span></div>
+
+      <div class="rcpt-divider"></div>
+      <div class="rcpt-meta-row"><span>Opening Float:</span><span id="zr-rcpt-opening">$0.00</span></div>
+      <div class="rcpt-meta-row"><span>Cash Collected:</span><span id="zr-rcpt-cash">$0.00</span></div>
+      <div class="rcpt-meta-row"><span>Expected Drawer:</span><strong id="zr-rcpt-expected">$0.00</strong></div>
+      <div class="rcpt-meta-row"><span>Counted Cash:</span><span id="zr-rcpt-counted">$0.00</span></div>
+      <div class="rcpt-meta-row"><span>Variance:</span><strong id="zr-rcpt-variance">$0.00</strong></div>
+      <div class="rcpt-divider"></div>
+      <div class="rcpt-meta-row"><span>UPI Collected:</span><strong id="zr-rcpt-upi">$0.00</strong></div>
+      <div class="rcpt-meta-row"><span>Card Collected:</span><strong id="zr-rcpt-card">$0.00</strong></div>
+
+      <div class="rcpt-divider"></div>
+      <p class="rcpt-sub" style="text-align:left;font-weight:700;">STAFF SUMMARY</p>
+      <div id="zr-rcpt-operators"></div>
+
+      <div class="rcpt-divider"></div>
+      <p class="rcpt-footer">Sign: ________________________</p>
+    </div>
+  </section>
+
+</body>
+</html>
