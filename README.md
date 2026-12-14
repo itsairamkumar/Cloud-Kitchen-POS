@@ -1,6 +1,6 @@
-# Cloud Kitchen & Retail POS — Google Sheets + Apps Script
+# Cloud Kitchen & Retail POS
 
-A fast, decoupled, production-ready **Cloud Kitchen & Retail Point of Sale (POS)** web application powered by **Vanilla JavaScript** on the frontend and **Google Sheets + Google Apps Script** as a real-time REST API backend.
+A fast, decoupled, production-ready **Cloud Kitchen & Retail Point of Sale (POS)** web application.
 
 **Live Demo:** https://itsairamkumar.github.io/Cloud-Kitchen-POS/
 
